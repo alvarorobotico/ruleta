@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ruleta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14121f; --card:#1e1b2e; --line:#2e2a44; --text:#f4f1ff; --muted:#9a94b8;
+    --accent:#ffcc33; --danger:#ff5d73;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Bricolage Grotesque",system-ui,sans-serif}
+  body{
+    min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.5px}
+  h1 span{color:var(--accent)}
+  .icon-btn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+
+  .wheel-wrap{position:relative;width:min(88vw,420px);aspect-ratio:1;margin:12px 0 20px}
+  canvas{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 0 8px var(--card),0 0 0 10px var(--line),0 20px 60px rgba(0,0,0,.5)}
+  .pointer{position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:0;height:0;
+    border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid var(--accent);
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));z-index:2}
+  .hub{position:absolute;inset:0;margin:auto;width:22%;height:22%;border-radius:50%;
+    background:var(--bg);border:4px solid var(--accent);display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:clamp(13px,4vw,18px);cursor:pointer;color:var(--accent);user-select:none}
+  .hub:active{transform:scale(.95)}
+
+  .spin-btn{width:100%;max-width:480px;padding:18px;border:none;border-radius:18px;background:var(--accent);
+    color:#1a1400;font:inherit;font-size:20px;font-weight:800;cursor:pointer;margin-bottom:20px}
+  .spin-btn:disabled{opacity:.5}
+  .spin-btn:active:not(:disabled){transform:scale(.98)}
+
+  .panel{width:100%;max-width:480px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+  .panel h2{font-size:16px;margin:0 0 12px;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+  .add-row{display:flex;gap:8px;margin-bottom:12px}
+  input[type=text]{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:14px;font:inherit;font-size:16px;outline:none}
+  input[type=text]:focus{border-color:var(--accent)}
+  .add-btn{background:var(--accent);border:none;border-radius:12px;width:52px;font-size:26px;font-weight:800;color:#1a1400;cursor:pointer}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:10px 10px 10px 12px}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none}
+  li .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  li button{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 6px}
+  li button:hover{color:var(--danger)}
+  .empty{color:var(--muted);text-align:center;padding:12px;font-size:14px}
+  .opts{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:15px}
+  .opts label{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1}
+  .opts input{width:20px;height:20px;accent-color:var(--accent)}
+  .link-btn{background:none;border:none;color:var(--danger);font:inherit;font-size:14px;cursor:pointer}
+  .history{margin-top:10px;font-size:13px;color:var(--muted);line-height:1.5}
+
+  .modal{position:fixed;inset:0;background:rgba(10,8,20,.75);backdrop-filter:blur(6px);display:none;
+    align-items:center;justify-content:center;padding:24px;z-index:10}
+  .modal.show{display:flex}
+  .modal-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px 24px;
+    width:100%;max-width:360px;text-align:center;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-card small{color:var(--muted);font-size:14px;text-transform:uppercase;letter-spacing:2px}
+  .result{font-size:34px;font-weight:800;margin:10px 0 22px;word-break:break-word}
+  .modal-actions{display:flex;gap:10px}
+  .modal-actions button{flex:1;padding:14px;border-radius:14px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;border:none}
+  .ok{background:var(--accent);color:#1a1400}
+  .rm{background:var(--bg);color:var(--text);border:1px solid var(--line)!important}
+  .foot{margin-top:24px;font-size:13px;color:var(--muted);text-align:center}
+  .foot a{color:var(--muted)}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Ruleta<span>.</span></h1>
+    <button class="icon-btn" id="shuffleColors">🎨 Colores</button>
+  </header>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel"></canvas>
+    <div class="hub" id="hub">GIRAR</div>
+  </div>
+
+  <button class="spin-btn" id="spinBtn">🎲 Girar ruleta</button>
+
+  <section class="panel">
+    <h2><span>Opciones</span><span id="count">0</span></h2>
+    <form class="add-row" id="addForm">
+      <input type="text" id="input" placeholder="Escribe una opción…" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <button class="add-btn" type="submit" aria-label="Añadir">+</button>
+    </form>
+    <ul id="list"></ul>
+    <div class="opts">
+      <label><input type="checkbox" id="removeWinner"> Quitar la opción ganadora</label>
+      <button class="link-btn" id="clearAll">Borrar todo</button>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
+
+  <footer class="foot"><a href="https://alvarorobotico.github.io/ruleta-privacidad/">Política de privacidad</a> · App para Android próximamente en Google Play</footer>
+
+  <div class="modal" id="modal">
+    <div class="modal-card">
+      <small>Ha salido</small>
+      <div class="result" id="result"></div>
+      <div class="modal-actions">
+        <button class="rm" id="removeBtn">Quitarla</button>
+        <button class="ok" id="okBtn">¡Vale!</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const PALETTES = [
+  ["#ff5d73","#ffcc33","#3ddc97","#4cc9f0","#9b5de5","#ff8c42","#f15bb5","#00bbf9"],
+  ["#e63946","#f4a261","#2a9d8f","#e9c46a","#457b9d","#8338ec","#06d6a0","#ef476f"],
+  ["#ff006e","#fb5607","#ffbe0b","#3a86ff","#8338ec","#06d6a0","#118ab2","#ff9f1c"]
+];
+const store = {
+  get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let items = store.get("ruleta-items", ["Pizza","Sushi","Hamburguesa","Tacos","Pasta","Ensalada"]);
+let paletteIdx = store.get("ruleta-pal", 0) % PALETTES.length;
+let history = [];
+let rotation = 0, spinning = false, lastWinner = -1;
+
+const canvas = document.getElementById("wheel"), ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+function color(i){
+  const p = PALETTES[paletteIdx];
+  let c = p[i % p.length];
+  // evita que el último y el primero coincidan
+  if (i === items.length - 1 && i % p.length === 0 && items.length > 1) c = p[(i+3) % p.length];
+  return c;
+}
+
+function size(){
+  const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  draw();
+}
+
+function draw(){
+  const W = canvas.width, R = W/2, n = items.length;
+  ctx.clearRect(0,0,W,W);
+  if (!n){
+    ctx.fillStyle = "#1e1b2e"; ctx.beginPath(); ctx.arc(R,R,R,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#9a94b8"; ctx.font = `600 ${W*0.045}px "Bricolage Grotesque", sans-serif`;
+    ctx.textAlign = "center"; ctx.fillText("Añade opciones", R, R*0.55);
+    return;
+  }
+  const arc = Math.PI*2/n;
+  for (let i=0;i<n;i++){
+    const a0 = rotation + i*arc - Math.PI/2;
+    ctx.beginPath(); ctx.moveTo(R,R); ctx.arc(R,R,R,a0,a0+arc); ctx.closePath();
+    ctx.fillStyle = color(i); ctx.fill();
+    ctx.strokeStyle = "rgba(20,18,31,.35)"; ctx.lineWidth = W*0.004; ctx.stroke();
+
+    ctx.save(); ctx.translate(R,R); ctx.rotate(a0 + arc/2);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillStyle = "#14121f";
+    let fs = Math.min(W*0.055, (R*arc)*0.45);
+    fs = Math.max(fs, W*0.022);
+    ctx.font = `700 ${fs}px "Bricolage Grotesque", sans-serif`;
+    let label = items[i]; const maxW = R*0.68;
+    while (ctx.measureText(label).width > maxW && label.length > 2) label = label.slice(0,-2) + "…";
+    ctx.fillText(label, R*0.92, 0);
+    ctx.restore();
+  }
+}
+
+function winnerIndex(){
+  const n = items.length, arc = Math.PI*2/n;
+  // el puntero está arriba (ángulo -PI/2); buscamos el sector bajo él
+  let a = ((-rotation) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+  return Math.floor(a / arc) % n;
+}
+
+let lastTick = -1;
+function tick(){
+  const i = winnerIndex();
+  if (i !== lastTick){ lastTick = i; if (navigator.vibrate) try{ navigator.vibrate(5); }catch(e){} }
+}
+
+function spin(){
+  if (spinning) return;
+  if (items.length < 2){ $("input").focus(); flash("Añade al menos 2 opciones"); return; }
+  spinning = true; $("spinBtn").disabled = true;
+  // aleatoriedad criptográfica si está disponible
+  let rnd;
+  try{ const u = new Uint32Array(1); crypto.getRandomValues(u); rnd = u[0]/4294967296; }catch(e){ rnd = Math.random(); }
+  const start = rotation;
+  const extra = Math.PI*2*(5 + Math.floor(rnd*3)) + rnd*Math.PI*2;
+  const dur = 4200 + rnd*1200, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1-t, 4);
+  function frame(now){
+    const t = Math.min((now - t0)/dur, 1);
+    rotation = start + extra*ease(t);
+    draw(); tick();
+    if (t < 1) requestAnimationFrame(frame);
+    else { rotation %= Math.PI*2; spinning = false; $("spinBtn").disabled = false; showResult(); }
+  }
+  requestAnimationFrame(frame);
+}
+
+function showResult(){
+  lastWinner = winnerIndex();
+  const name = items[lastWinner];
+  history.unshift(name); history = history.slice(0,8);
+  renderHistory();
+  if ($("removeWinner").checked){
+    $("result").textContent = name; $("modal").classList.add("show");
+    $("removeBtn").style.display = "none";
+    items.splice(lastWinner,1); save(); render();
+  } else {
+    $("removeBtn").style.display = "";
+    $("result").textContent = name; $("modal").classList.add("show");
+  }
+  if (navigator.vibrate) try{ navigator.vibrate([30,40,60]); }catch(e){}
+}
+
+function renderHistory(){
+  $("history").textContent = history.length ? "Últimos: " + history.join(" · ") : "";
+}
+
+function render(){
+  const ul = $("list"); ul.innerHTML = "";
+  if (!items.length){ ul.innerHTML = '<div class="empty">Todavía no hay opciones</div>'; }
+  items.forEach((it,i)=>{
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="dot" style="background:${color(i)}"></span><span class="name"></span><button aria-label="Quitar">✕</button>`;
+    li.querySelector(".name").textContent = it;
+    li.querySelector("button").onclick = () => { if (spinning) return; items.splice(i,1); save(); render(); };
+    ul.appendChild(li);
+  });
+  $("count").textContent = items.length;
+  draw();
+}
+
+function save(){ store.set("ruleta-items", items); }
+
+let flashT;
+function flash(msg){
+  const inp = $("input"); inp.placeholder = msg; clearTimeout(flashT);
+  flashT = setTimeout(()=> inp.placeholder = "Escribe una opción…", 2000);
+}
+
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("input").value.trim();
+  if (!v || spinning) return;
+  // permite pegar varias separadas por comas
+  v.split(",").map(s=>s.trim()).filter(Boolean).forEach(s => items.push(s));
+  $("input").value = ""; save(); render();
+});
+$("spinBtn").onclick = spin;
+$("hub").onclick = spin;
+$("okBtn").onclick = () => $("modal").classList.remove("show");
+$("modal").onclick = e => { if (e.target.id === "modal") $("modal").classList.remove("show"); };
+$("removeBtn").onclick = () => {
+  if (lastWinner >= 0 && lastWinner < items.length){ items.splice(lastWinner,1); save(); render(); }
+  $("modal").classList.remove("show");
+};
+$("clearAll").onclick = () => {
+  if (spinning) return;
+  if ($("clearAll").dataset.confirm){ items = []; save(); render(); delete $("clearAll").dataset.confirm; $("clearAll").textContent = "Borrar todo"; }
+  else { $("clearAll").dataset.confirm = 1; $("clearAll").textContent = "¿Seguro? Toca otra vez";
+    setTimeout(()=>{ delete $("clearAll").dataset.confirm; $("clearAll").textContent = "Borrar todo"; }, 2500); }
+};
+$("shuffleColors").onclick = () => { paletteIdx = (paletteIdx+1) % PALETTES.length; store.set("ruleta-pal", paletteIdx); render(); };
+$("removeWinner").checked = store.get("ruleta-rm", false);
+$("removeWinner").onchange = e => store.set("ruleta-rm", e.target.checked);
+
+window.addEventListener("resize", size);
+document.fonts && document.fonts.ready.then(draw);
+render(); size();
+</script>
+</body>
+</html>
